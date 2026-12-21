@@ -88,6 +88,12 @@ const statusIs = (no, st, ms = 15000) =>
       const r = await client.invoke(new Api.messages.GetBotCallbackAnswer({ peer, msgId, data: Buffer.from(data) }));
       if (r.alert) throw new Error(`бот відмовив на «${data}»: ${r.message}`);
     };
+    /* Чи є під карткою кнопка з такими даними (data — байти, не текст) */
+    const hasBtn = async (msgId, data, peer = group) => {
+      const [m] = await client.getMessages(peer, { ids: [msgId] });
+      return !!(m && m.replyMarkup && (m.replyMarkup.rows || []).some(r => (r.buttons || [])
+        .some(b => b.data && Buffer.from(b.data).toString() === data)));
+    };
     const fromBot = async re => (await client.getMessages(bot, { limit: 20 })).find(m => !m.out && re.test(m.message || ''));
 
     at('сайт відкривається');
@@ -212,6 +218,13 @@ const statusIs = (no, st, ms = 15000) =>
     await tablet.locator('[data-send][data-kind="ship"]').click();
     await until(async () => Math.round(((await opOrder(no)).total - before) * 100) === 10000, 15000, 'сума + 100 ₴ за доставку');
     for (const st of ['accepted', 'cooking', 'ready', 'onway']) {
+      /* Переказ наперед (власник, 21.12): курʼєр — лише після «💰 Оплату отримано».
+         Тиснемо, лише якщо кнопка є: старий сервер її не має й не відповів би. */
+      if (st === 'onway' && await hasBtn(dCard.id, `pd:${no}`)) {
+        at('Б: «💰 Оплату отримано» у групі');
+        await press(dCard.id, `pd:${no}`);
+        await until(async () => !!(await opOrder(no)).paid, 15000, 'позначка оплати');
+      }
       at(`Б: кнопка «${st}» у групі`);
       await press(dCard.id, `s:${no}:${st}`);
       await statusIs(no, st);
