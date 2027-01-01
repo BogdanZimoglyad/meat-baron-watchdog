@@ -123,6 +123,10 @@ const statusIs = (no, st, ms = 15000) =>
         await p.locator('#addrStreet').fill('вул. Перевірочна');
         await p.locator('#addrHouse').fill('1');
       }
+      /* Увечері часу на сьогодні вже немає — сайт просить підтвердити інший день
+         (01.01). Старий сайт такої кнопки не має, вдень її теж немає. */
+      const day = p.locator('#dayOk');
+      if (await day.isVisible()) { await day.click(); log('підтвердили інший день') }
       /* Кошик одним екраном (15.10): імʼя й номер — у згорнутому кроці «Контакти».
          На старому сайті такого кроку немає — поля видно одразу */
       const who = p.locator('#sheet [data-step="who"]');
